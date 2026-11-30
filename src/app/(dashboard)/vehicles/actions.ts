@@ -41,7 +41,7 @@ export async function createVehicleRequest(_prev: VehicleResult, formData: FormD
   };
 
   if (!hasSupabase()) {
-    const bad = validateRequest(input, { seats: null, has_driver: true }, new Date());
+    const bad = validateRequest(input, { has_driver: true }, new Date());
     return bad ? { ok: false, message: bad } : { ok: true, message: "โหมดสาธิต: ยังไม่ได้ตั้งค่า Supabase จึงไม่ได้บันทึกการจองจริง" };
   }
   const me = await who();
@@ -50,7 +50,7 @@ export async function createVehicleRequest(_prev: VehicleResult, formData: FormD
 
   const { data: vehicle } = await me.supabase
     .from("vehicles")
-    .select("seats, has_driver, is_bookable")
+    .select("has_driver, is_bookable")
     .eq("id", input.vehicleId)
     .maybeSingle();
   if (!vehicle || !vehicle.is_bookable) return { ok: false, message: "รถคันนี้ไม่เปิดให้ขอใช้" };

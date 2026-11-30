@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Clock, Zap } from "lucide-react";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo } from "react";
 
 import { createVehicleRequest, type VehicleResult } from "@/app/(dashboard)/vehicles/actions";
 import { Button } from "@/components/ui/button";
@@ -60,12 +60,10 @@ export function VehicleForm({
   onClear: () => void;
 }) {
   const [state, action, pending] = useActionState<VehicleResult, FormData>(createVehicleRequest, null);
-  const [passengers, setPassengers] = useState("");
 
   const start = atBangkok(startYmd, startMin).getTime();
   const end = atBangkok(endYmd, endMin).getTime();
   const conflict = useMemo(() => (end > start ? findVehicleConflict(bookings, vehicle.id, start, end) : undefined), [bookings, vehicle.id, start, end]);
-  const tooMany = Boolean(vehicle.seats && passengers && Number(passengers) > vehicle.seats);
   const badOrder = end <= start;
 
   const departDays = Array.from({ length: AHEAD_DAYS }, (_, i) => addDays(today, i));
@@ -184,10 +182,8 @@ export function VehicleForm({
             type="number"
             required
             min={1}
-            max={vehicle.seats ?? 200}
+            max={200}
             inputMode="numeric"
-            value={passengers}
-            onChange={(e) => setPassengers(e.target.value)}
             className="h-12 rounded-md text-base"
           />
         </div>
@@ -196,7 +192,6 @@ export function VehicleForm({
           <Input id="contact_phone" name="contact_phone" type="tel" required inputMode="tel" autoComplete="tel" maxLength={20} className="h-12 rounded-md text-base" />
         </div>
       </div>
-      {vehicle.seats && <p className={cn("-mt-3 text-sm", tooMany ? "text-destructive" : "text-muted-foreground")}>รถคันนี้นั่งได้ {vehicle.seats} คน</p>}
 
       {vehicle.has_driver ? (
         <p className="text-sm text-muted-foreground">รถคันนี้มีคนขับประจำ ไม่ต้องระบุผู้ขับ</p>
@@ -218,7 +213,7 @@ export function VehicleForm({
         </Button>
         <Button
           type="submit"
-          disabled={pending || Boolean(conflict) || badOrder || tooMany}
+          disabled={pending || Boolean(conflict) || badOrder}
           className="h-14 flex-1 rounded-md bg-orange-600 text-base font-semibold text-black hover:bg-orange-700 hover:text-white disabled:bg-muted disabled:text-muted-foreground"
         >
           {pending ? "กำลังส่ง..." : vehicle.requires_approval ? "ส่งคำขอใช้รถ" : "จองรถ"}
