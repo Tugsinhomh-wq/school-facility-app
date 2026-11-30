@@ -65,33 +65,34 @@ test("tripSpan reads a stored trip back as Bangkok dates and minutes", () => {
 });
 
 test("a complete request passes", () => {
-  assert.equal(validateRequest(ok, { seats: 12, has_driver: false }, NOW), null);
+  assert.equal(validateRequest(ok, { has_driver: false }, NOW), null);
 });
 
 test("return must be after departure and departure not in the past", () => {
-  assert.match(validateRequest({ ...ok, endYmd: "2026-12-03", endMin: 6 * 60 }, { seats: null, has_driver: true }, NOW) ?? "", /เวลากลับ/);
-  assert.match(validateRequest({ ...ok, startYmd: "2026-11-30" }, { seats: null, has_driver: true }, NOW) ?? "", /ย้อนหลัง/);
+  assert.match(validateRequest({ ...ok, endYmd: "2026-12-03", endMin: 6 * 60 }, { has_driver: true }, NOW) ?? "", /เวลากลับ/);
+  assert.match(validateRequest({ ...ok, startYmd: "2026-11-30" }, { has_driver: true }, NOW) ?? "", /ย้อนหลัง/);
 });
 
 test("times are on the half hour inside 05:00-22:00", () => {
-  assert.ok(validateRequest({ ...ok, startMin: 4 * 60 }, { seats: null, has_driver: true }, NOW));
-  assert.ok(validateRequest({ ...ok, startMin: 7 * 60 + 10 }, { seats: null, has_driver: true }, NOW));
-  assert.ok(validateRequest({ ...ok, endMin: 23 * 60 }, { seats: null, has_driver: true }, NOW));
+  assert.ok(validateRequest({ ...ok, startMin: 4 * 60 }, { has_driver: true }, NOW));
+  assert.ok(validateRequest({ ...ok, startMin: 7 * 60 + 10 }, { has_driver: true }, NOW));
+  assert.ok(validateRequest({ ...ok, endMin: 23 * 60 }, { has_driver: true }, NOW));
 });
 
-test("passengers are checked against seats only when seats are set", () => {
-  assert.match(validateRequest({ ...ok, passengers: 13 }, { seats: 12, has_driver: true }, NOW) ?? "", /นั่งได้ 12/);
-  assert.equal(validateRequest({ ...ok, passengers: 13 }, { seats: null, has_driver: true }, NOW), null);
+test("any passenger count from 1 to 200 is accepted: the applicant knows how many the vehicle holds", () => {
+  assert.equal(validateRequest({ ...ok, passengers: 30 }, { has_driver: true }, NOW), null);
+  assert.ok(validateRequest({ ...ok, passengers: 0 }, { has_driver: true }, NOW));
+  assert.ok(validateRequest({ ...ok, passengers: 201 }, { has_driver: true }, NOW));
 });
 
 test("a vehicle without a regular driver needs the driver's name, one with a driver does not", () => {
-  assert.match(validateRequest({ ...ok, driverName: " " }, { seats: null, has_driver: false }, NOW) ?? "", /ผู้ขับ/);
-  assert.equal(validateRequest({ ...ok, driverName: "" }, { seats: null, has_driver: true }, NOW), null);
+  assert.match(validateRequest({ ...ok, driverName: " " }, { has_driver: false }, NOW) ?? "", /ผู้ขับ/);
+  assert.equal(validateRequest({ ...ok, driverName: "" }, { has_driver: true }, NOW), null);
 });
 
 test("phone, destination, purpose and trip length are required", () => {
-  assert.match(validateRequest({ ...ok, phone: "12345" }, { seats: null, has_driver: true }, NOW) ?? "", /เบอร์/);
-  assert.match(validateRequest({ ...ok, destination: "" }, { seats: null, has_driver: true }, NOW) ?? "", /จุดหมาย/);
-  assert.match(validateRequest({ ...ok, purpose: " " }, { seats: null, has_driver: true }, NOW) ?? "", /เรื่องที่ไป/);
-  assert.match(validateRequest({ ...ok, endYmd: "2026-12-20" }, { seats: null, has_driver: true }, NOW) ?? "", /ไม่เกิน 14 วัน/);
+  assert.match(validateRequest({ ...ok, phone: "12345" }, { has_driver: true }, NOW) ?? "", /เบอร์/);
+  assert.match(validateRequest({ ...ok, destination: "" }, { has_driver: true }, NOW) ?? "", /จุดหมาย/);
+  assert.match(validateRequest({ ...ok, purpose: " " }, { has_driver: true }, NOW) ?? "", /เรื่องที่ไป/);
+  assert.match(validateRequest({ ...ok, endYmd: "2026-12-20" }, { has_driver: true }, NOW) ?? "", /ไม่เกิน 14 วัน/);
 });

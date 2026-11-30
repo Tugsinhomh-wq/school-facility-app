@@ -34,7 +34,7 @@ export interface VehiclePage {
 const BEFORE_DAYS = 7;
 const AFTER_DAYS = 42;
 
-const VEHICLE_SELECT = "id, kind, name, plate, seats, has_driver, requires_approval";
+const VEHICLE_SELECT = "id, kind, name, plate, has_driver, requires_approval";
 const SHARED_SELECT = "id, vehicle_id, applicant_id, destination, purpose, passenger_count, driver_name, start_time, end_time, status, applicant:profiles(full_name)";
 const FULL_SELECT = `${SHARED_SELECT}, contact_phone`;
 
@@ -51,9 +51,9 @@ const toBooking = ({ applicant, contact_phone, ...b }: Row): VehicleBooking => (
 /** The sample vehicles and trips for the demo, when Supabase is not set up. */
 function mockPage(weekStart: string): VehiclePage {
   const vehicles: VehicleInfo[] = [
-    { id: "v1", kind: "van", name: "รถตู้", plate: null, seats: 12, has_driver: true, requires_approval: true },
-    { id: "v2", kind: "songthaew", name: "รถสองแถวโรงเรียน", plate: null, seats: 20, has_driver: true, requires_approval: true },
-    { id: "v3", kind: "pickup", name: "รถกระบะ", plate: null, seats: 3, has_driver: false, requires_approval: false },
+    { id: "v1", kind: "van", name: "รถตู้", plate: null, has_driver: true, requires_approval: true },
+    { id: "v2", kind: "songthaew", name: "รถสองแถวโรงเรียน", plate: null, has_driver: true, requires_approval: true },
+    { id: "v3", kind: "pickup", name: "รถกระบะ", plate: null, has_driver: false, requires_approval: false },
   ];
   const today = bangkokYmd(new Date());
   const t = (offset: number, min: number) => atBangkok(addDays(today, offset), min).toISOString();

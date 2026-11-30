@@ -18,7 +18,6 @@ export interface VehicleInfo {
   kind: VehicleKind;
   name: string;
   plate: string | null;
-  seats: number | null;
   has_driver: boolean;
   requires_approval: boolean;
 }
@@ -101,7 +100,7 @@ export const phoneDigits = (s: string) => s.replace(/\D/g, "");
 /** The first thing wrong with a request, in Thai for the form, or null when it can go to the database. */
 export function validateRequest(
   r: RequestInput,
-  vehicle: { seats: number | null; has_driver: boolean },
+  vehicle: { has_driver: boolean },
   now: Date,
 ): string | null {
   if (!r.vehicleId || !isYmd(r.startYmd) || !isYmd(r.endYmd) || !Number.isInteger(r.startMin) || !Number.isInteger(r.endMin))
@@ -116,7 +115,6 @@ export function validateRequest(
   if (!r.destination.trim() || r.destination.trim().length > 200) return "กรุณากรอกจุดหมายปลายทาง ไม่เกิน 200 ตัวอักษร";
   if (!r.purpose.trim() || r.purpose.trim().length > 200) return "กรุณากรอกเรื่องที่ไป ไม่เกิน 200 ตัวอักษร";
   if (!Number.isInteger(r.passengers) || r.passengers < 1 || r.passengers > 200) return "จำนวนผู้โดยสารไม่ถูกต้อง";
-  if (vehicle.seats && r.passengers > vehicle.seats) return `รถคันนี้นั่งได้ ${vehicle.seats} คน`;
   const digits = phoneDigits(r.phone);
   if (digits.length < 9 || digits.length > 10) return "กรุณากรอกเบอร์โทรติดต่อ 9-10 หลัก";
   if (!vehicle.has_driver && (!r.driverName.trim() || r.driverName.trim().length > 100)) return "กรุณาระบุชื่อผู้ขับรถ";

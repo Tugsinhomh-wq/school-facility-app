@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Clock, MousePointerClick, UserRound, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, MousePointerClick, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -172,12 +172,6 @@ export function VehicleDesk({
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       {v.requires_approval ? <Clock className="size-3.5" aria-hidden /> : <UserRound className="size-3.5" aria-hidden />}
                       {v.requires_approval ? "รอ ผอ. อนุมัติ" : "จองได้ทันที"}
-                      {v.seats ? (
-                        <span className="ml-auto inline-flex items-center gap-1 tabular-nums">
-                          <Users className="size-3.5" aria-hidden />
-                          {v.seats}
-                        </span>
-                      ) : null}
                     </span>
                     <span className="text-xs text-muted-foreground">{v.has_driver ? "มีคนขับประจำ" : "ครูขับเอง"}</span>
                   </div>
@@ -248,7 +242,6 @@ export function VehicleDesk({
                   <p className="font-display text-base leading-snug font-semibold">{v.name}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
                     <span>{KIND_LABEL[v.kind]}</span>
-                    {v.seats ? <span className="tabular-nums">{v.seats} ที่นั่ง</span> : null}
                     <span>{v.has_driver ? "มีคนขับประจำ" : "ครูขับเอง"}</span>
                     <span>{v.requires_approval ? "ต้องรอ ผอ. อนุมัติ" : "จองได้ทันที"}</span>
                   </p>
