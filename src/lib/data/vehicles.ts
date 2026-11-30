@@ -51,9 +51,9 @@ const toBooking = ({ applicant, contact_phone, ...b }: Row): VehicleBooking => (
 /** The sample vehicles and trips for the demo, when Supabase is not set up. */
 function mockPage(weekStart: string): VehiclePage {
   const vehicles: VehicleInfo[] = [
-    { id: "v1", kind: "van", name: "รถตู้", plate: null, has_driver: true, requires_approval: true },
-    { id: "v2", kind: "songthaew", name: "รถสองแถวโรงเรียน", plate: null, has_driver: true, requires_approval: true },
-    { id: "v3", kind: "pickup", name: "รถกระบะ", plate: null, has_driver: false, requires_approval: false },
+    { id: "v1", kind: "van", name: "รถตู้", plate: "นข 3512 บุรีรัมย์", has_driver: true, requires_approval: true },
+    { id: "v2", kind: "songthaew", name: "รถสองแถวโรงเรียน", plate: "40-0216 บุรีรัมย์", has_driver: true, requires_approval: true },
+    { id: "v3", kind: "pickup", name: "รถกระบะ", plate: "บค 7602 บุรีรัมย์", has_driver: false, requires_approval: false },
   ];
   const today = bangkokYmd(new Date());
   const t = (offset: number, min: number) => atBangkok(addDays(today, offset), min).toISOString();
