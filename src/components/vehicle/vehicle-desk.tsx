@@ -4,12 +4,13 @@ import { ChevronLeft, ChevronRight, Clock, MousePointerClick, UserRound } from "
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { VEHICLE_COLOR } from "@/components/vehicle/vehicle-color";
 import { MyTrips, VehicleDetailDialog, VehicleForm, VehicleQueue, whenText } from "@/components/vehicle";
 import { useLiveRefresh, useNow } from "@/components/meeting/use-meeting-live";
 import type { MyTrip } from "@/lib/data/vehicles";
 import { weekDays } from "@/lib/meeting-view";
 import { addDays, bangkokYmd, formatDateShort, formatDayShort, formatHm, mondayOf } from "@/lib/time";
-import { KIND_LABEL, itemsOn, type DayItem, type VehicleBooking, type VehicleInfo } from "@/lib/vehicle";
+import { KIND_LABEL, itemsOn, type DayItem, type VehicleBooking, type VehicleInfo, type VehicleKind } from "@/lib/vehicle";
 import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -24,12 +25,12 @@ function span({ from, to }: DayItem) {
   return `${formatHm(from)}–${formatHm(to)}`;
 }
 
-const chipTone = (b: VehicleBooking, mine: boolean) =>
+const chipTone = (kind: VehicleKind, b: VehicleBooking, mine: boolean) =>
   cn(
     "relative z-10 flex h-7 w-full items-center gap-1 overflow-hidden rounded-md border px-1.5 text-left text-xs leading-none transition-colors",
     focusRing,
-    b.status === "pending" ? "border-dashed border-primary/50 bg-card hover:bg-muted" : "border-primary/30 bg-primary/15 text-primary hover:bg-primary/25",
-    mine && "ring-2 ring-primary ring-inset",
+    b.status === "pending" ? VEHICLE_COLOR[kind].dashed : VEHICLE_COLOR[kind].solid,
+    mine && "ring-2 ring-foreground ring-inset",
   );
 
 /**
@@ -167,8 +168,9 @@ export function VehicleDesk({
               </div>
               {vehicles.map((v) => (
                 <div key={v.id} className="grid grid-cols-[11rem_repeat(7,minmax(0,1fr))] border-b border-border last:border-b-0">
-                  <div className="flex flex-col justify-center gap-0.5 px-3 py-2">
+                  <div className={cn("flex flex-col justify-center gap-0.5 border-l-4 px-3 py-2", VEHICLE_COLOR[v.kind].edge)}>
                     <span className="text-sm font-medium">{v.name}</span>
+                    {v.plate && <span className="text-xs text-muted-foreground">ทะเบียน {v.plate}</span>}
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       {v.requires_approval ? <Clock className="size-3.5" aria-hidden /> : <UserRound className="size-3.5" aria-hidden />}
                       {v.requires_approval ? "รอ ผอ. อนุมัติ" : "จองได้ทันที"}
@@ -179,7 +181,7 @@ export function VehicleDesk({
                     const items = itemsOn(bookings, v.id, ymd);
                     const past = isPast(ymd);
                     return (
-                      <div key={ymd} className={cn("relative min-h-24 border-l border-border p-1", inRange(v.id, ymd) && "bg-primary/10", past && "bg-muted/50")}>
+                      <div key={ymd} className={cn("relative min-h-24 border-l border-border p-1", inRange(v.id, ymd) && VEHICLE_COLOR[v.kind].wash, past && "bg-muted/50")}>
                         {canBook && !past && (
                           <button
                             type="button"
@@ -195,7 +197,7 @@ export function VehicleDesk({
                               type="button"
                               onClick={() => setDetailId(it.booking.id)}
                               aria-label={`${it.booking.status === "pending" ? "รออนุมัติ" : "จองแล้ว"}: ${it.booking.destination} ${whenText(it.booking)}`}
-                              className={cn(chipTone(it.booking, it.booking.applicant_id === userId), "pointer-events-auto")}
+                              className={cn(chipTone(v.kind, it.booking, it.booking.applicant_id === userId), "pointer-events-auto")}
                             >
                               <span className="shrink-0 tabular-nums">{span(it)}</span>
                               <span className="truncate">{it.booking.destination}</span>
@@ -210,17 +212,19 @@ export function VehicleDesk({
               ))}
             </div>
             <ul aria-label="สัญลักษณ์" className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+              {vehicles.map((v) => (
+                <li key={v.id} className="flex items-center gap-1.5">
+                  <span className={cn("size-3 rounded-sm", VEHICLE_COLOR[v.kind].stripe)} aria-hidden />
+                  {v.name}
+                </li>
+              ))}
               <li className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm border border-primary/30 bg-primary/15" aria-hidden />
-                จองแล้ว
+                <span className="size-3 rounded-sm border border-foreground/40 bg-muted" aria-hidden />
+                แถบทึบ จองแล้ว
               </li>
               <li className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm border border-dashed border-primary/50 bg-card" aria-hidden />
-                รออนุมัติ
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm bg-primary/10 ring-1 ring-primary/30" aria-hidden />
-                วันที่เลือก
+                <span className="size-3 rounded-sm border border-dashed border-foreground/60 bg-card" aria-hidden />
+                เส้นประ รออนุมัติ
               </li>
               {canBook && (
                 <li className="ml-auto flex items-center gap-1.5">
@@ -238,10 +242,11 @@ export function VehicleDesk({
               const seen = new Set<string>();
               const unique = trips.filter(({ it }) => (seen.has(it.booking.id) ? false : (seen.add(it.booking.id), true)));
               return (
-                <li key={v.id} className={cn("rounded-xl border bg-card p-3.5", chosen?.id === v.id && canBook ? "border-primary ring-2 ring-primary/20" : "border-border")}>
+                <li key={v.id} className={cn("rounded-xl border border-border border-l-4 bg-card p-3.5", VEHICLE_COLOR[v.kind].edge, chosen?.id === v.id && canBook && "ring-2 ring-foreground/25")}>
                   <p className="font-display text-base leading-snug font-semibold">{v.name}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
                     <span>{KIND_LABEL[v.kind]}</span>
+                    {v.plate && <span>ทะเบียน {v.plate}</span>}
                     <span>{v.has_driver ? "มีคนขับประจำ" : "ครูขับเอง"}</span>
                     <span>{v.requires_approval ? "ต้องรอ ผอ. อนุมัติ" : "จองได้ทันที"}</span>
                   </p>
@@ -261,7 +266,7 @@ export function VehicleDesk({
                           className={cn(
                             "flex min-h-14 flex-col items-center justify-center rounded-lg border text-center transition-colors disabled:opacity-40",
                             focusRing,
-                            inRange(v.id, ymd) ? "border-primary bg-primary text-primary-foreground" : items.length ? "border-primary/30 bg-primary/15 text-primary" : "border-border bg-card hover:bg-muted",
+                            inRange(v.id, ymd) ? cn("border-transparent text-white", VEHICLE_COLOR[v.kind].stripe) : items.length ? VEHICLE_COLOR[v.kind].solid : "border-border bg-card hover:bg-muted",
                           )}
                         >
                           <span className="text-xs leading-none">{dow}</span>
@@ -275,7 +280,7 @@ export function VehicleDesk({
                       {unique.map(({ it }) => (
                         <li key={it.booking.id}>
                           <button type="button" onClick={() => setDetailId(it.booking.id)} className={cn("flex min-h-11 w-full items-center gap-2 rounded text-left text-sm", focusRing)}>
-                            <span className={cn("size-2.5 shrink-0 rounded-sm border", it.booking.status === "pending" ? "border-dashed border-primary/60 bg-card" : "border-primary/30 bg-primary/30")} aria-hidden />
+                            <span className={cn("size-3 shrink-0 rounded-sm border", it.booking.status === "pending" ? "border-dashed border-foreground/60 bg-card" : cn("border-transparent", VEHICLE_COLOR[v.kind].stripe))} aria-hidden />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-medium">{it.booking.destination}</span>
                               <span className="block text-muted-foreground tabular-nums">

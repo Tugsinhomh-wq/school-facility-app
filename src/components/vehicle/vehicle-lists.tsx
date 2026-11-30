@@ -1,6 +1,7 @@
 "use client";
 
 import { cancelVehicleRequest, decideVehicleRequest } from "@/app/(dashboard)/vehicles/actions";
+import { VEHICLE_COLOR } from "@/components/vehicle/vehicle-color";
 import { BookingMark } from "@/components/meeting/booking-mark";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -77,8 +78,14 @@ export function MyTrips({ trips, vehicles, now }: { trips: MyTrip[]; vehicles: V
           return (
             <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
-                  {vehicles.find((v) => v.id === t.vehicle_id)?.name} · {t.destination}
+                <p className="flex items-center gap-2 truncate font-medium">
+                  {(() => {
+                    const v = vehicles.find((x) => x.id === t.vehicle_id);
+                    return v ? <span className={cn("size-3 shrink-0 rounded-sm", VEHICLE_COLOR[v.kind].stripe)} aria-hidden /> : null;
+                  })()}
+                  <span className="truncate">
+                    {vehicles.find((v) => v.id === t.vehicle_id)?.name} · {t.destination}
+                  </span>
                 </p>
                 <p className="text-sm text-muted-foreground tabular-nums">{whenText(t)}</p>
               </div>
@@ -121,7 +128,10 @@ export function VehicleDetailDialog({
           <>
             <DialogHeader>
               <DialogTitle>{booking.destination}</DialogTitle>
-              <DialogDescription>{vehicle?.name}</DialogDescription>
+              <DialogDescription>
+                {vehicle?.name}
+                {vehicle?.plate ? ` · ทะเบียน ${vehicle.plate}` : ""}
+              </DialogDescription>
             </DialogHeader>
             <dl className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">

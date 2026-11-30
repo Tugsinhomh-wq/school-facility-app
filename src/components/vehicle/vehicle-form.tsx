@@ -5,6 +5,7 @@ import { useActionState, useMemo } from "react";
 
 import { createVehicleRequest, type VehicleResult } from "@/app/(dashboard)/vehicles/actions";
 import { Button } from "@/components/ui/button";
+import { VEHICLE_COLOR } from "@/components/vehicle/vehicle-color";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addDays, atBangkok, formatDayLong, formatDayShort, formatHm } from "@/lib/time";
@@ -98,8 +99,11 @@ export function VehicleForm({
     <form action={action} className="grid gap-5">
       <input type="hidden" name="vehicle_id" value={vehicle.id} />
 
-      <div className="grid gap-1 rounded-md bg-primary/10 p-4">
-        <p className="font-display text-lg leading-snug font-semibold text-primary">{vehicle.name}</p>
+      <div className={cn("grid gap-1 rounded-md border-l-4 bg-primary/10 p-4", VEHICLE_COLOR[vehicle.kind].edge)}>
+        <p className="font-display text-lg leading-snug font-semibold text-primary">
+          {vehicle.name}
+          {vehicle.plate && <span className="ml-2 text-sm font-normal text-muted-foreground">ทะเบียน {vehicle.plate}</span>}
+        </p>
         <p className="tabular-nums">
           {formatDayShort(startYmd)} {formatHm(startMin)} น. ถึง {formatDayShort(endYmd)} {formatHm(endMin)} น.
         </p>
