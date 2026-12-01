@@ -93,7 +93,7 @@ function DayStrip({ vehicleId, bookings, today, value, onPick }: { vehicleId: st
             >
               <span>{dow}</span>
               <span className={cn("font-display text-lg leading-none font-semibold tabular-nums", on ? "text-primary-foreground" : "text-foreground")}>{date}</span>
-              <span className={cn("size-1.5 rounded-full", busy ? "bg-red-600" : "bg-emerald-600", on && "ring-1 ring-primary-foreground/70")} aria-hidden />
+              <span className={cn("size-1.5 rounded-full", past ? "bg-transparent" : busy ? "bg-red-600" : "bg-emerald-600", on && "ring-1 ring-primary-foreground/70")} aria-hidden />
             </button>
           );
         })}
@@ -112,21 +112,44 @@ function DayStrip({ vehicleId, bookings, today, value, onPick }: { vehicleId: st
   );
 }
 
-/** A row of departure times that scrolls sideways and opens on the chosen one. */
+/**
+ * A row of departure times. A mouse has no sideways wheel, so the arrows page it; the edges fade where more times are hidden
+ * so a chip is never cut in half without a hint. It opens on the chosen time.
+ */
 function TimeChips({ value, onPick }: { value: number; onPick: (min: number) => void }) {
   const row = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: true });
+  const measure = () => {
+    const box = row.current;
+    if (box) setEdge({ left: box.scrollLeft > 4, right: box.scrollLeft + box.clientWidth < box.scrollWidth - 4 });
+  };
   useEffect(() => {
     const box = row.current;
     const on = box?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (box && on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2;
+    measure();
   }, []);
+  const page = (dir: 1 | -1) =>
+    row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const nav = "grid size-11 place-items-center rounded-md hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent " + focusRing;
+  const fade = edge.left && edge.right ? "[mask-image:linear-gradient(to_right,transparent,#000_1.5rem,#000_calc(100%-1.5rem),transparent)]" : edge.left ? "[mask-image:linear-gradient(to_right,transparent,#000_1.5rem)]" : edge.right ? "[mask-image:linear-gradient(to_left,transparent,#000_1.5rem)]" : "";
   return (
     <div className="grid gap-2">
-      <span className="flex items-center gap-2 font-medium">
-        <Clock className="size-5 text-muted-foreground" aria-hidden />
-        เวลาออก
-      </span>
-      <div ref={row} role="group" aria-label="เวลาออก" className="relative flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2 font-medium">
+          <Clock className="size-5 text-muted-foreground" aria-hidden />
+          เวลาออก
+        </span>
+        <div className="flex items-center">
+          <button type="button" className={nav} aria-label="เวลาก่อนหน้า" disabled={!edge.left} onClick={() => page(-1)}>
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
+          <button type="button" className={nav} aria-label="เวลาถัดไป" disabled={!edge.right} onClick={() => page(1)}>
+            <ChevronRight className="size-5" aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div ref={row} onScroll={measure} role="group" aria-label="เวลาออก" className={cn("flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]", fade)}>
         {TIMES.map((m) => (
           <button
             key={m}
