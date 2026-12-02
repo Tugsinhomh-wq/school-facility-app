@@ -2,7 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { atBangkok } from "./time.ts";
-import { findVehicleConflict, itemsOn, tripDays, tripLength, tripSpan, validateRequest, type RequestInput, type VehicleBooking } from "./vehicle.ts";
+import {
+  findVehicleConflict,
+  formatThaiPhone,
+  itemsOn,
+  resolveVehicleDriver,
+  telHref,
+  tripDays,
+  tripLength,
+  tripSpan,
+  validateRequest,
+  type RequestInput,
+  type VehicleBooking,
+} from "./vehicle.ts";
 
 const NOW = new Date("2026-12-01T03:00:00Z"); // 10:00 on 1 Dec in Bangkok
 
@@ -95,4 +107,41 @@ test("phone, destination, purpose and trip length are required", () => {
   assert.match(validateRequest({ ...ok, destination: "" }, { has_driver: true }, NOW) ?? "", /จุดหมาย/);
   assert.match(validateRequest({ ...ok, purpose: " " }, { has_driver: true }, NOW) ?? "", /เรื่องที่ไป/);
   assert.match(validateRequest({ ...ok, endYmd: "2026-12-20" }, { has_driver: true }, NOW) ?? "", /ไม่เกิน 14 วัน/);
+});
+
+test("formatThaiPhone and telHref normalize Thai mobile numbers", () => {
+  assert.equal(formatThaiPhone("081-0230680"), "081-023-0680");
+  assert.equal(formatThaiPhone("0862546156"), "086-254-6156");
+  assert.equal(formatThaiPhone("044-123456"), "044-123-456");
+  assert.equal(telHref("081-023-0680"), "tel:0810230680");
+  assert.equal(telHref("12345"), null);
+});
+
+test("resolveVehicleDriver resolves van/songthaew defaults, respects DB overrides, and skips self-driven pickup", () => {
+  assert.deepEqual(resolveVehicleDriver({ kind: "van", has_driver: true }), {
+    name: "นายวิศรุติ คำเอี่ยม",
+    phone: "0810230680",
+  });
+  assert.deepEqual(resolveVehicleDriver({ kind: "songthaew", has_driver: true }), {
+    name: "นายบัญชา คงทน",
+    phone: "0862546156",
+  });
+  assert.deepEqual(
+    resolveVehicleDriver({
+      kind: "van",
+      has_driver: true,
+      driver_name: "นายสมศักดิ์ ใจดี",
+      driver_phone: "089-999-8888",
+    }),
+    { name: "นายสมศักดิ์ ใจดี", phone: "089-999-8888" },
+  );
+  assert.equal(
+    resolveVehicleDriver({
+      kind: "pickup",
+      has_driver: false,
+      driver_name: "ignored",
+      driver_phone: "0810000000",
+    }),
+    null,
+  );
 });

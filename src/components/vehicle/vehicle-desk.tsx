@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { VEHICLE_COLOR } from "@/components/vehicle/vehicle-color";
-import { MyTrips, VehicleDetailDialog, VehicleForm, VehicleQueue, whenText } from "@/components/vehicle";
+import { DriverContact, MyTrips, VehicleDetailDialog, VehicleForm, VehicleQueue, whenText } from "@/components/vehicle";
 import { useLiveRefresh, useNow } from "@/components/meeting/use-meeting-live";
 import type { MyTrip } from "@/lib/data/vehicles";
 import { weekDays } from "@/lib/meeting-view";
 import { addDays, bangkokYmd, formatDateShort, formatDayShort, formatHm, mondayOf } from "@/lib/time";
-import { KIND_LABEL, itemsOn, type DayItem, type VehicleBooking, type VehicleInfo, type VehicleKind } from "@/lib/vehicle";
+import { KIND_LABEL, itemsOn, resolveVehicleDriver, type DayItem, type VehicleBooking, type VehicleInfo, type VehicleKind } from "@/lib/vehicle";
 import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -153,8 +153,8 @@ export function VehicleDesk({
 
           {/* Wide screens: vehicles by days */}
           <div className="hidden overflow-x-auto rounded-xl border border-border bg-card lg:block">
-            <div className="min-w-[44rem]">
-              <div className="grid grid-cols-[11rem_repeat(7,minmax(0,1fr))] border-b border-border">
+            <div className="min-w-[46.5rem]">
+              <div className="grid grid-cols-[13.5rem_repeat(7,minmax(0,1fr))] border-b border-border">
                 <div />
                 {days.map((ymd) => {
                   const [dow, date] = formatDayShort(ymd).split(" ");
@@ -166,17 +166,23 @@ export function VehicleDesk({
                   );
                 })}
               </div>
-              {vehicles.map((v) => (
-                <div key={v.id} className="grid grid-cols-[11rem_repeat(7,minmax(0,1fr))] border-b border-border last:border-b-0">
-                  <div className={cn("flex flex-col justify-center gap-0.5 border-l-4 px-3 py-2", VEHICLE_COLOR[v.kind].edge)}>
-                    <span className="text-sm font-medium">{v.name}</span>
-                    {v.plate && <span className="text-xs text-muted-foreground">ทะเบียน {v.plate}</span>}
-                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {v.requires_approval ? <Clock className="size-3.5" aria-hidden /> : <UserRound className="size-3.5" aria-hidden />}
-                      {v.requires_approval ? "รอ ผอ. อนุมัติ" : "จองได้ทันที"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{v.has_driver ? "มีคนขับประจำ" : "ครูขับเอง"}</span>
-                  </div>
+              {vehicles.map((v) => {
+                const driver = resolveVehicleDriver(v);
+                return (
+                  <div key={v.id} className="grid grid-cols-[13.5rem_repeat(7,minmax(0,1fr))] border-b border-border last:border-b-0">
+                    <div className={cn("flex min-w-0 flex-col justify-center gap-0.5 border-l-4 px-3 py-2.5", VEHICLE_COLOR[v.kind].edge)}>
+                      <span className="text-sm font-medium">{v.name}</span>
+                      {v.plate && <span className="text-xs text-muted-foreground">ทะเบียน {v.plate}</span>}
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {v.requires_approval ? <Clock className="size-3.5 shrink-0" aria-hidden /> : <UserRound className="size-3.5 shrink-0" aria-hidden />}
+                        {v.requires_approval ? "รอ ผอ. อนุมัติ" : "จองได้ทันที"}
+                      </span>
+                      {driver ? (
+                        <DriverContact driver={driver} variant="cell" />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">ครูขับเอง</span>
+                      )}
+                    </div>
                   {days.map((ymd) => {
                     const items = itemsOn(bookings, v.id, ymd);
                     const past = isPast(ymd);
@@ -208,8 +214,9 @@ export function VehicleDesk({
                       </div>
                     );
                   })}
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
             <ul aria-label="สัญลักษณ์" className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border px-3 py-2 text-xs text-muted-foreground">
               {vehicles.map((v) => (
@@ -238,6 +245,7 @@ export function VehicleDesk({
           {/* Phones: one card per vehicle with its week */}
           <ul className="grid gap-3 lg:hidden">
             {vehicles.map((v) => {
+              const driver = resolveVehicleDriver(v);
               const trips = days.flatMap((ymd) => itemsOn(bookings, v.id, ymd).map((it) => ({ ymd, it })));
               const seen = new Set<string>();
               const unique = trips.filter(({ it }) => (seen.has(it.booking.id) ? false : (seen.add(it.booking.id), true)));
@@ -247,9 +255,10 @@ export function VehicleDesk({
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
                     <span>{KIND_LABEL[v.kind]}</span>
                     {v.plate && <span>ทะเบียน {v.plate}</span>}
-                    <span>{v.has_driver ? "มีคนขับประจำ" : "ครูขับเอง"}</span>
+                    {!driver && <span>{v.has_driver ? "มีคนขับประจำ" : "ครูขับเอง"}</span>}
                     <span>{v.requires_approval ? "ต้องรอ ผอ. อนุมัติ" : "จองได้ทันที"}</span>
                   </p>
+                  {driver && <DriverContact driver={driver} variant="bar" hint="คนขับประจำ" className="mt-2.5" />}
                   <div className="mt-3 grid grid-cols-7 gap-1" role="group" aria-label={`วันของ${v.name}`}>
                     {days.map((ymd) => {
                       const [dow, date] = formatDayShort(ymd).split(" ");

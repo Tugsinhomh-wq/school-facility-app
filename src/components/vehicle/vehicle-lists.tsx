@@ -1,13 +1,16 @@
 "use client";
 
+import { Phone } from "lucide-react";
+
 import { cancelVehicleRequest, decideVehicleRequest } from "@/app/(dashboard)/vehicles/actions";
+import { DriverContact } from "@/components/vehicle/driver-contact";
 import { VEHICLE_COLOR } from "@/components/vehicle/vehicle-color";
 import { BookingMark } from "@/components/meeting/booking-mark";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { MyTrip } from "@/lib/data/vehicles";
 import { formatDayShort, formatInstantHm } from "@/lib/time";
-import { tripLength, tripSpan, type VehicleBooking, type VehicleInfo } from "@/lib/vehicle";
+import { formatThaiPhone, resolveVehicleDriver, telHref, tripLength, tripSpan, type VehicleBooking, type VehicleInfo } from "@/lib/vehicle";
 import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -73,22 +76,36 @@ export function MyTrips({ trips, vehicles, now }: { trips: MyTrip[]; vehicles: V
       </h2>
       <ul className="divide-y divide-border rounded-xl border border-border bg-card px-4">
         {trips.map((t) => {
+          const vehicle = vehicles.find((x) => x.id === t.vehicle_id);
+          const driver = vehicle ? resolveVehicleDriver(vehicle) : null;
+          const driverTel = telHref(driver?.phone);
+          const driverPhoneText = formatThaiPhone(driver?.phone);
           const live = t.status === "pending" || t.status === "approved";
           const canCancel = live && now !== null && Date.parse(t.start_time) > now;
           return (
             <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 truncate font-medium">
-                  {(() => {
-                    const v = vehicles.find((x) => x.id === t.vehicle_id);
-                    return v ? <span className={cn("size-3 shrink-0 rounded-sm", VEHICLE_COLOR[v.kind].stripe)} aria-hidden /> : null;
-                  })()}
+                  {vehicle ? <span className={cn("size-3 shrink-0 rounded-sm", VEHICLE_COLOR[vehicle.kind].stripe)} aria-hidden /> : null}
                   <span className="truncate">
-                    {vehicles.find((v) => v.id === t.vehicle_id)?.name} · {t.destination}
+                    {vehicle?.name} · {t.destination}
                   </span>
                 </p>
                 <p className="text-sm text-muted-foreground tabular-nums">{whenText(t)}</p>
               </div>
+              {live && driver && driverTel && driverPhoneText && (
+                <a
+                  href={driverTel}
+                  aria-label={`โทรหา ${driver.name || "คนขับประจำ"} ${driverPhoneText}`}
+                  className={cn(
+                    "inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-sm font-medium tabular-nums text-primary transition-colors hover:bg-primary/8",
+                    focusRing,
+                  )}
+                >
+                  <Phone className="size-4 shrink-0" aria-hidden />
+                  <span>{driverPhoneText}</span>
+                </a>
+              )}
               {t.status === "pending" || t.status === "approved" ? <BookingMark kind={t.status === "pending" ? "pending" : "booked"} /> : <span className="text-sm text-muted-foreground">{STATUS_TEXT[t.status]}</span>}
               {canCancel && (
                 <form action={cancelVehicleRequest}>
@@ -121,6 +138,7 @@ export function VehicleDetailDialog({
   onClose: () => void;
 }) {
   const pending = booking?.status === "pending";
+  const regularDriver = vehicle ? resolveVehicleDriver(vehicle) : null;
   return (
     <Dialog open={Boolean(booking)} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
@@ -161,6 +179,14 @@ export function VehicleDetailDialog({
                 <dt className="text-muted-foreground">ผู้โดยสาร</dt>
                 <dd>{booking.passenger_count} คน</dd>
               </div>
+              {regularDriver && (
+                <div className="flex items-baseline gap-2">
+                  <dt className="shrink-0 text-muted-foreground">คนขับประจำ</dt>
+                  <dd>
+                    <DriverContact driver={regularDriver} variant="inline" />
+                  </dd>
+                </div>
+              )}
               {booking.driver_name && (
                 <div className="flex gap-2">
                   <dt className="text-muted-foreground">ผู้ขับ</dt>

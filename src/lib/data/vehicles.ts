@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Viewer } from "@/lib/data/dashboard";
 import { getSession, isVehicleApprover } from "@/lib/data/session";
 import { addDays, atBangkok, bangkokYmd } from "@/lib/time";
-import type { VehicleBooking, VehicleInfo } from "@/lib/vehicle";
+import { resolveVehicleDriver, type VehicleBooking, type VehicleInfo } from "@/lib/vehicle";
 import type { ApprovalStatus } from "@/types/database";
 
 /** A trip of the signed-in user, whatever its status, for the "my trips" list. */
@@ -34,9 +34,19 @@ export interface VehiclePage {
 const BEFORE_DAYS = 7;
 const AFTER_DAYS = 42;
 
-const VEHICLE_SELECT = "id, kind, name, plate, has_driver, requires_approval";
+const VEHICLE_SELECT = "id, kind, name, plate, has_driver, requires_approval, driver_name, driver_phone";
+const VEHICLE_SELECT_LEGACY = "id, kind, name, plate, has_driver, requires_approval";
 const SHARED_SELECT = "id, vehicle_id, applicant_id, destination, purpose, passenger_count, driver_name, start_time, end_time, status, applicant:profiles(full_name)";
 const FULL_SELECT = `${SHARED_SELECT}, contact_phone`;
+
+const withDriverContact = (v: VehicleInfo): VehicleInfo => {
+  const driver = resolveVehicleDriver(v);
+  return {
+    ...v,
+    driver_name: driver?.name ?? null,
+    driver_phone: driver?.phone ?? null,
+  };
+};
 
 type Row = Omit<VehicleBooking, "applicant_name" | "contact_phone"> & {
   contact_phone?: string | null;
@@ -51,9 +61,9 @@ const toBooking = ({ applicant, contact_phone, ...b }: Row): VehicleBooking => (
 /** The sample vehicles and trips for the demo, when Supabase is not set up. */
 function mockPage(weekStart: string): VehiclePage {
   const vehicles: VehicleInfo[] = [
-    { id: "v1", kind: "van", name: "รถตู้", plate: "นข 3512 บุรีรัมย์", has_driver: true, requires_approval: true },
-    { id: "v2", kind: "songthaew", name: "รถสองแถวโรงเรียน", plate: "40-0216 บุรีรัมย์", has_driver: true, requires_approval: true },
-    { id: "v3", kind: "pickup", name: "รถกระบะ", plate: "บค 7602 บุรีรัมย์", has_driver: false, requires_approval: false },
+    { id: "v1", kind: "van", name: "รถตู้", plate: "นข 3512 บุรีรัมย์", has_driver: true, requires_approval: true, driver_name: "นายวิศรุติ คำเอี่ยม", driver_phone: "0810230680" },
+    { id: "v2", kind: "songthaew", name: "รถสองแถวโรงเรียน", plate: "40-0216 บุรีรัมย์", has_driver: true, requires_approval: true, driver_name: "นายบัญชา คงทน", driver_phone: "0862546156" },
+    { id: "v3", kind: "pickup", name: "รถกระบะ", plate: "บค 7602 บุรีรัมย์", has_driver: false, requires_approval: false, driver_name: null, driver_phone: null },
   ];
   const today = bangkokYmd(new Date());
   const t = (offset: number, min: number) => atBangkok(addDays(today, offset), min).toISOString();
@@ -88,7 +98,7 @@ export async function getVehiclePage(weekStart: string): Promise<VehiclePage> {
     const to = atBangkok(addDays(weekStart, AFTER_DAYS), 0).toISOString();
     const now = new Date().toISOString();
     const approver = isVehicleApprover(s.viewer.role);
-    const [vehicles, bookings, pending, mine] = await Promise.all([
+    const [vehiclesInit, bookings, pending, mine] = await Promise.all([
       s.supabase.from("vehicles").select(VEHICLE_SELECT).eq("is_bookable", true).order("sort_order"),
       s.supabase.from("vehicle_reservations").select(SHARED_SELECT).in("status", ["pending", "approved"]).gt("end_time", from).lt("start_time", to).order("start_time"),
       approver
@@ -102,12 +112,21 @@ export async function getVehiclePage(weekStart: string): Promise<VehiclePage> {
         .order("start_time")
         .limit(10),
     ]);
+    // vehicles_02_driver_contact.sql not run yet: fall back to the legacy select and default contacts.
+    let vehicles = vehiclesInit;
+    if (vehicles.error?.code === "42703") {
+      vehicles = (await s.supabase
+        .from("vehicles")
+        .select(VEHICLE_SELECT_LEGACY)
+        .eq("is_bookable", true)
+        .order("sort_order")) as typeof vehicles;
+    }
     if (vehicles.error || bookings.error || pending.error || mine.error) return failed();
     return {
       source: "supabase",
       viewer: s.viewer,
       userId: s.userId,
-      vehicles: vehicles.data as unknown as VehicleInfo[],
+      vehicles: (vehicles.data as unknown as VehicleInfo[]).map(withDriverContact),
       bookings: (bookings.data as unknown as Row[]).map(toBooking),
       pending: (pending.data as unknown as Row[]).map(toBooking),
       mine: mine.data as unknown as MyTrip[],
