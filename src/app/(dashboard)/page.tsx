@@ -1,5 +1,8 @@
-import { buildRows } from "@/components/dashboard/home-actions";
-import { CleaningDesk, MineCard } from "@/components/dashboard/teacher-desk";
+import { HomeHeader } from "@/components/dashboard/home-header";
+import { ModuleShortcuts } from "@/components/dashboard/module-shortcuts";
+import { OfficerPulse } from "@/components/dashboard/officer-pulse";
+import { CleaningDesk, WorkQueuePanel } from "@/components/dashboard/teacher-desk";
+import { UrgentBanner } from "@/components/dashboard/urgent-banner";
 import { LoadError } from "@/components/ui/state-card";
 import { followUpCounts } from "@/lib/control/follow-up";
 import { getTodayCounts } from "@/lib/data/cleaning-officer";
@@ -8,16 +11,19 @@ import { listFollowUp } from "@/lib/data/control";
 import { getDashboardBase, getRepairsData, getRoomsData } from "@/lib/data/dashboard";
 import { getSession, guardExecutive, isStaffRole } from "@/lib/data/session";
 import { getUnreadTicketIds } from "@/lib/data/ticket-comments";
-import { bangkokYmd, formatDayLong } from "@/lib/time";
+import { getHomeVehicles } from "@/lib/data/vehicles";
+import { buildHomeAlerts, buildHomeItems, homeShortcuts } from "@/lib/home-data";
+import { bangkokYmd } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   await guardExecutive();
-  const [base, repairs, rooms, counts, mine, followUp] = await Promise.all([
+  const [base, repairs, rooms, vehicles, counts, mine, followUp] = await Promise.all([
     getDashboardBase(),
     getRepairsData(),
     getRoomsData(),
+    getHomeVehicles(),
     getTodayCounts(),
     getMyToday(),
     listFollowUp(),
@@ -27,41 +33,83 @@ export default async function DashboardPage() {
   const unreadComments = session ? (await getUnreadTicketIds(session.supabase)).size : 0;
   const today = bangkokYmd(new Date());
   const failed = base.failed || repairs.failed || rooms.failed;
-  const rows = failed ? [] : buildRows({ base, repairs, rooms, counts, mine, followUp: followUp.failed ? null : followUpCounts(followUp.items), unreadComments });
-  const todo = rows.reduce((sum, r) => sum + r.todo, 0);
-  // An advisor gets their own desk (the one-tap confirmation and the week); the same job is then left out of the list.
+  const followUpSummary = followUp.failed ? null : followUpCounts(followUp.items);
+
+  const items = failed
+    ? []
+    : buildHomeItems({
+        base,
+        repairs,
+        rooms,
+        vehicles,
+        counts,
+        mine,
+        followUp: followUpSummary,
+        unreadComments,
+      });
+  const todo = items.reduce((sum, r) => sum + r.todo, 0);
+  const alerts = failed
+    ? []
+    : buildHomeAlerts({
+        role: viewer?.role ?? null,
+        base,
+        repairs,
+        followUp: followUpSummary,
+      });
+  // An advisor gets their own desk (one-tap confirmation + week cells); the same job is left out of the queue list.
   const advised = !failed && !mine.failed && mine.rows.length > 0 ? mine : null;
-  const listRows = advised ? rows.filter((r) => r.key !== "mine-cleaning") : rows;
+  const listItems = advised ? items.filter((r) => r.key !== "mine-cleaning") : items;
+  const shortcuts = homeShortcuts(viewer?.role ?? null);
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-sm font-medium text-muted-foreground">
-          {formatDayLong(today)}
-          {viewer && ` สวัสดี ${viewer.name}`}
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-medium tracking-tight">
-          {!viewer ? "สวัสดี" : failed ? "งานของวันนี้" : todo > 0 ? `วันนี้ยังเหลือ ${todo} อย่าง` : "วันนี้เรียบร้อยแล้ว"}
-        </h1>
-        {!viewer && !failed && <p className="mt-1 text-muted-foreground">ข้อมูลตัวอย่าง เข้าสู่ระบบเพื่อดูงานของคุณ</p>}
-      </header>
+      <HomeHeader today={today} viewer={viewer} todo={todo} failed={Boolean(failed)} />
 
       {failed ? (
         <LoadError what="งานของวันนี้" retryHref="/" />
       ) : (
-        <div className={advised ? "grid items-start gap-6 lg:grid-cols-[7fr_5fr]" : "max-w-3xl"}>
-          {advised && (
-            <div className="space-y-6">
-              {advised.rows.map((room) => (
-                <CleaningDesk key={room.id} room={room} today={today} outside={advised.outside === true} />
-              ))}
+        <div className="space-y-6">
+          <UrgentBanner alerts={alerts} />
+
+          <OfficerPulse
+            role={viewer?.role ?? null}
+            base={base}
+            rooms={rooms}
+            vehicles={vehicles}
+            counts={counts}
+          />
+
+          {advised ? (
+            <>
+              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+                <div className="space-y-6">
+                  {advised.rows.map((room) => (
+                    <CleaningDesk
+                      key={room.id}
+                      room={room}
+                      today={today}
+                      outside={advised.outside === true}
+                    />
+                  ))}
+                </div>
+                <WorkQueuePanel
+                  items={listItems}
+                  title={viewer && isStaffRole(viewer.role) ? "งานค้างและสถานะวันนี้" : "งานและสถานะของฉัน"}
+                  sample={!viewer}
+                />
+              </div>
+              <ModuleShortcuts shortcuts={shortcuts} layout="grid" />
+            </>
+          ) : (
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <WorkQueuePanel
+                items={listItems}
+                title={viewer && isStaffRole(viewer.role) ? "งานค้างและสถานะวันนี้" : "งานและสถานะของฉัน"}
+                sample={!viewer}
+              />
+              <ModuleShortcuts shortcuts={shortcuts} layout="rail" />
             </div>
           )}
-          <MineCard
-            rows={listRows}
-            title={viewer && isStaffRole(viewer.role) ? "งานค้างของวันนี้" : "งานของฉัน"}
-            sample={!viewer}
-          />
         </div>
       )}
     </div>
