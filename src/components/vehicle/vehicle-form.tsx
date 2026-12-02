@@ -4,11 +4,12 @@ import { ArrowRight, Bus, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { createVehicleRequest, type VehicleResult } from "@/app/(dashboard)/vehicles/actions";
+import { DriverContact } from "@/components/vehicle/driver-contact";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addDays, atBangkok, formatDayLong, formatDayShort, formatHm, mondayOf } from "@/lib/time";
-import { FIRST_MIN, LAST_MIN, MAX_TRIP_DAYS, STEP, findVehicleConflict, itemsOn, tripLength, type VehicleBooking, type VehicleInfo } from "@/lib/vehicle";
+import { FIRST_MIN, LAST_MIN, MAX_TRIP_DAYS, STEP, findVehicleConflict, itemsOn, resolveVehicleDriver, tripLength, type VehicleBooking, type VehicleInfo } from "@/lib/vehicle";
 import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -222,6 +223,8 @@ export function VehicleForm({
   const returnDays = Array.from({ length: MAX_TRIP_DAYS }, (_, i) => addDays(startYmd, i));
   if (!returnDays.includes(endYmd)) returnDays.push(endYmd);
 
+  const driver = resolveVehicleDriver(vehicle);
+
   if (state?.ok) {
     const wait = state.status === "pending";
     return (
@@ -238,6 +241,14 @@ export function VehicleForm({
           <br />
           ถึง {formatDayLong(endYmd)} {formatHm(endMin)} น.
         </p>
+        {driver && (
+          <DriverContact
+            driver={driver}
+            variant="bar"
+            hint="ติดต่อคนขับประจำ"
+            className="w-full max-w-sm text-left"
+          />
+        )}
         <Button type="button" className="h-12 w-full max-w-sm" onClick={onAgain}>
           จองรถคันอื่นต่อ
         </Button>
@@ -367,10 +378,14 @@ export function VehicleForm({
       </div>
 
       {vehicle.has_driver ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <UserRound className="size-4 shrink-0" aria-hidden />
-          รถคันนี้มีคนขับประจำ ไม่ต้องระบุผู้ขับ
-        </p>
+        driver ? (
+          <DriverContact driver={driver} variant="bar" hint="คนขับประจำ · ไม่ต้องระบุชื่อผู้ขับ" />
+        ) : (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <UserRound className="size-4 shrink-0" aria-hidden />
+            รถคันนี้มีคนขับประจำ ไม่ต้องระบุผู้ขับ
+          </p>
+        )
       ) : (
         <div className="grid gap-2">
           <Label htmlFor="driver_name">ชื่อผู้ขับรถ</Label>

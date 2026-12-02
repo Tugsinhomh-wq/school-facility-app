@@ -20,7 +20,14 @@ export interface VehicleInfo {
   plate: string | null;
   has_driver: boolean;
   requires_approval: boolean;
+  driver_name?: string | null;
+  driver_phone?: string | null;
 }
+
+export const DEFAULT_DRIVER_CONTACT: Partial<Record<VehicleKind, { name: string; phone: string }>> = {
+  van: { name: "นายวิศรุติ คำเอี่ยม", phone: "0810230680" },
+  songthaew: { name: "นายบัญชา คงทน", phone: "0862546156" },
+};
 
 export interface VehicleBooking {
   id: string;
@@ -96,6 +103,33 @@ export interface RequestInput {
 
 /** Digits of a phone number as typed ("081-234 5678" gives "0812345678"). */
 export const phoneDigits = (s: string) => s.replace(/\D/g, "");
+
+/** Format a 9- or 10-digit Thai phone number as `081-023-0680` for quick visual scanning. */
+export function formatThaiPhone(raw: string | null | undefined): string {
+  const digits = phoneDigits(raw ?? "");
+  if (digits.length === 10 || digits.length === 9) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  return (raw ?? "").trim();
+}
+
+/** `tel:` URI for a valid Thai phone number (9+ digits), or null when unavailable. */
+export function telHref(raw: string | null | undefined): string | null {
+  const digits = phoneDigits(raw ?? "");
+  return digits.length >= 9 ? `tel:${digits}` : null;
+}
+
+/** Resolves the regular driver name and phone for a vehicle with `has_driver: true`, falling back to defaults. */
+export function resolveVehicleDriver(
+  v: Pick<VehicleInfo, "kind" | "has_driver" | "driver_name" | "driver_phone">,
+): { name: string; phone: string | null } | null {
+  if (!v.has_driver) return null;
+  const fallback = DEFAULT_DRIVER_CONTACT[v.kind];
+  const name = v.driver_name?.trim() || fallback?.name || "";
+  const phone = v.driver_phone?.trim() || fallback?.phone || null;
+  if (!name && !phone) return null;
+  return { name, phone };
+}
 
 /** The first thing wrong with a request, in Thai for the form, or null when it can go to the database. */
 export function validateRequest(
