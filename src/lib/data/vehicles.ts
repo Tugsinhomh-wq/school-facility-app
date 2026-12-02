@@ -130,3 +130,118 @@ export async function countPendingVehicleRequests(supabase: SupabaseClient): Pro
     return 0;
   }
 }
+
+export interface HomeVehicleTrip {
+  id: string;
+  vehicle_name: string;
+  destination: string;
+  start_time: string;
+  end_time: string;
+  status: ApprovalStatus;
+}
+
+export interface HomePendingVehicle {
+  id: string;
+  vehicle_name: string;
+  destination: string;
+  start_time: string;
+  applicant_name: string | null;
+}
+
+export interface HomeVehiclesData {
+  failed?: boolean;
+  pendingRequests: HomePendingVehicle[];
+  myTrips: HomeVehicleTrip[];
+}
+
+type JoinedName = { name: string } | { name: string }[] | null;
+type JoinedApplicant = { full_name: string } | { full_name: string }[] | null;
+
+const unwrap = <T>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+
+/**
+ * Upcoming trips for the signed-in user, or pending vehicle requests for vehicle approvers.
+ * Fails soft when `vehicle_reservations` has not been created yet so `/` keeps rendering.
+ */
+export async function getHomeVehicles(): Promise<HomeVehiclesData> {
+  const mock = (): HomeVehiclesData => {
+    const today = bangkokYmd(new Date());
+    return {
+      pendingRequests: [],
+      myTrips: [
+        {
+          id: "m1",
+          vehicle_name: "รถตู้",
+          destination: "สนามกีฬาจังหวัด",
+          start_time: atBangkok(addDays(today, 1), 7 * 60).toISOString(),
+          end_time: atBangkok(addDays(today, 3), 17 * 60).toISOString(),
+          status: "approved",
+        },
+      ],
+    };
+  };
+  let signedIn = false;
+  try {
+    const s = await getSession();
+    if (!s) return mock();
+    signedIn = true;
+    const now = new Date().toISOString();
+    const approver = isVehicleApprover(s.viewer.role);
+    const [pendingRes, mineRes] = await Promise.all([
+      approver
+        ? s.supabase
+            .from("vehicle_reservations")
+            .select("id, destination, start_time, vehicle:vehicles(name), applicant:profiles(full_name)")
+            .eq("status", "pending")
+            .gt("end_time", now)
+            .order("start_time")
+            .limit(8)
+        : Promise.resolve({ data: [], error: null }),
+      !approver
+        ? s.supabase
+            .from("vehicle_reservations")
+            .select("id, destination, start_time, end_time, status, vehicle:vehicles(name)")
+            .eq("applicant_id", s.userId)
+            .gt("end_time", now)
+            .order("start_time")
+            .limit(5)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    const err = pendingRes.error ?? mineRes.error;
+    if (err) {
+      if (err.code === "42P01" || err.code === "PGRST205") return { pendingRequests: [], myTrips: [] };
+      return { pendingRequests: [], myTrips: [], failed: true };
+    }
+    const pendingRequests = ((pendingRes.data ?? []) as unknown as {
+      id: string;
+      destination: string;
+      start_time: string;
+      vehicle: JoinedName;
+      applicant: JoinedApplicant;
+    }[]).map((r) => ({
+      id: r.id,
+      vehicle_name: unwrap(r.vehicle)?.name ?? "รถโรงเรียน",
+      destination: r.destination,
+      start_time: r.start_time,
+      applicant_name: unwrap(r.applicant)?.full_name ?? null,
+    }));
+    const myTrips = ((mineRes.data ?? []) as unknown as {
+      id: string;
+      destination: string;
+      start_time: string;
+      end_time: string;
+      status: ApprovalStatus;
+      vehicle: JoinedName;
+    }[]).map((r) => ({
+      id: r.id,
+      vehicle_name: unwrap(r.vehicle)?.name ?? "รถโรงเรียน",
+      destination: r.destination,
+      start_time: r.start_time,
+      end_time: r.end_time,
+      status: r.status,
+    }));
+    return { pendingRequests, myTrips };
+  } catch {
+    return signedIn ? { pendingRequests: [], myTrips: [], failed: true } : mock();
+  }
+}
