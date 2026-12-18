@@ -94,9 +94,14 @@ export function RoomWeekSheet({
           <h1 className="mt-1 font-sheet text-3xl leading-snug 2xl:text-4xl font-bold text-sheet-ink">ขอใช้ห้องประชุม</h1>
         </div>
         <p className="mr-auto max-w-[52ch]">ดูตารางว่างและจองห้อง ระบบกันเวลาชนกันให้{sample && " (ข้อมูลตัวอย่าง)"}</p>
-        <Link href="/meeting-rooms/manage" className="inline-flex min-h-11 items-center text-sm font-semibold text-sheet-ink underline decoration-sheet-ink underline-offset-4 hover:decoration-sheet-accent">
-          จัดการห้อง
-        </Link>
+        <div className="flex flex-wrap gap-x-5">
+          <Link href="/meeting-rooms/prep" className="inline-flex min-h-11 items-center text-sm font-semibold text-sheet-ink underline decoration-sheet-ink underline-offset-4 hover:decoration-sheet-accent">
+            ตารางเตรียมห้อง
+          </Link>
+          <Link href="/meeting-rooms/manage" className="inline-flex min-h-11 items-center text-sm font-semibold text-sheet-ink underline decoration-sheet-ink underline-offset-4 hover:decoration-sheet-accent">
+            จัดการห้อง
+          </Link>
+        </div>
       </header>
       {error && (
         <p role="alert" className="mt-4 text-sm text-sheet-accent">

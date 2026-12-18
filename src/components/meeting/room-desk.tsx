@@ -157,11 +157,16 @@ export function RoomDesk({
           </p>
           <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">ขอใช้ห้องประชุม</h1>
         </div>
-        {canManage && (
-          <Link href="/meeting-rooms/manage" className={cn("inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline", focusRing)}>
-            จัดการห้อง
+        <div className="flex flex-wrap gap-x-5">
+          <Link href="/meeting-rooms/prep" className={cn("inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline", focusRing)}>
+            ตารางใช้ห้องทั้งหมด
           </Link>
-        )}
+          {canManage && (
+            <Link href="/meeting-rooms/manage" className={cn("inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline", focusRing)}>
+              จัดการห้อง
+            </Link>
+          )}
+        </div>
       </header>
       {error && (
         <p role="alert" className="text-sm text-destructive">
