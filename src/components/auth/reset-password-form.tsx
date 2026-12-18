@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ tokenHash }: { tokenHash?: string }) {
   const [state, action, pending] = useActionState<AuthResult, FormData>(
     updatePassword,
     null,
   );
   return (
     <form action={action} className="space-y-4">
+      {tokenHash && <input type="hidden" name="token_hash" value={tokenHash} />}
       <div className="space-y-1.5">
         <Label htmlFor="password">รหัสผ่านใหม่</Label>
         <Input

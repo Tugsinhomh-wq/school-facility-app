@@ -15,6 +15,17 @@ export async function GET(request: NextRequest) {
   // Only the reset-password page may be asked for; anything else goes home.
   const toReset = searchParams.get("next") === "/reset-password";
 
+  // Mail scanners open every link in an email, and a one-time token is spent by the first request.
+  // So a reset link is not verified here: it goes to a page that spends the token when the person
+  // presses the button.
+  if (tokenHash && type === "recovery") {
+    const page = request.nextUrl.clone();
+    page.pathname = "/reset-password";
+    page.search = "";
+    page.searchParams.set("token_hash", tokenHash);
+    return NextResponse.redirect(page);
+  }
+
   const supabase = await createClient();
   let error: unknown = new Error("missing parameters");
   if (code) ({ error } = await supabase.auth.exchangeCodeForSession(code));

@@ -157,6 +157,15 @@ export async function updatePassword(
     return { ok: false, message: "รหัสผ่านสองช่องไม่ตรงกัน" };
 
   const supabase = await createClient();
+  const tokenHash = String(formData.get("token_hash") ?? "");
+  if (tokenHash) {
+    // Spend the one-time reset token now, on the button press (see /auth/confirm).
+    const { error: verifyError } = await supabase.auth.verifyOtp({
+      type: "recovery",
+      token_hash: tokenHash,
+    });
+    if (verifyError) redirect("/login?error=confirm");
+  }
   const { data } = await getAuth(supabase);
   if (!data.user) redirect("/login?error=confirm");
   const { error } = await supabase.auth.updateUser({ password });
